@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: Cairo;
+  src: url("/fonts/cairo.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+/* The Latin subset supplies the Western digits and plus sign in phone numbers. */
+@font-face {
+  font-family: Cairo;
+  src: url("/fonts/cairo-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+
+@theme {
+  --font-cairo: Cairo, sans-serif;
+  --color-surface: #f4f6f8;
+  --color-rule: #c9d3dd;
+  --color-muted: #465e73;
+  --color-error: #9f2828;
+  --color-navy: #02234B;
+}

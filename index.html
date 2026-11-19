@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title></title>
+    <meta name="theme-color" content="#02234B">
+    <link rel="icon" href="/icons/app-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/app-192.png">
+    <link rel="stylesheet" href="/src/style.css">
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body class="min-h-screen bg-white font-cairo text-navy">
+    <header class="bg-navy">
+      <div class="mx-auto grid max-w-6xl items-center gap-3 px-5 py-5 md:grid-cols-[1fr_auto_1fr] md:px-8">
+        <img id="logo" src="/logos/almaher-logo-full-white.png" width="1827" height="240" class="h-auto w-full max-w-[17rem] justify-self-center md:col-start-2 md:max-w-[21rem]" alt="">
+        <button id="install" type="button" data-copy="install" hidden class="min-h-11 justify-self-center rounded-md border border-white px-4 py-2 font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 md:col-start-3 md:justify-self-end"></button>
+      </div>
+    </header>
+    <main class="mx-auto max-w-6xl px-5 py-7 md:px-8 md:py-12">
+      <h1 data-copy="appName" class="text-3xl font-bold leading-relaxed md:text-4xl"></h1>
+      <p data-copy="description" class="mt-2 max-w-prose leading-loose text-muted"></p>
+
+      <div class="mt-7 grid gap-8 border-t border-rule pt-7 md:mt-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-12 md:pt-9">
+        <form id="batch" novalidate>
+          <fieldset class="min-w-0 space-y-6">
+            <div>
+              <label for="project" data-copy="projectName" class="block font-bold"></label>
+              <input id="project" type="text" required aria-describedby="project-error" class="mt-2 min-h-12 w-full rounded-md border border-muted px-3 py-2 placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-invalid:border-error disabled:opacity-60">
+              <p id="project-error" class="mt-1 text-error" hidden></p>
+            </div>
+            <div>
+              <label for="photos" data-copy="photos" class="block font-bold"></label>
+              <div class="relative mt-2 flex min-h-20 items-center gap-3 rounded-md border border-dashed border-muted bg-surface px-4 py-3 focus-within:outline-2 focus-within:outline-offset-2 hover:border-navy">
+                <svg aria-hidden="true" class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-8M16 5h6m-3-3v6M4 17l5-5 4 4 2-2 5 5"/><circle cx="8" cy="9" r="1"/></svg>
+                <div>
+                  <span id="choose" data-copy="choose" class="font-bold"></span>
+                  <p id="selection" data-copy="emptySelection" class="text-sm leading-loose text-muted" aria-live="polite"></p>
+                </div>
+                <input id="photos" type="file" multiple required accept="image/*" aria-labelledby="choose" aria-describedby="selection photos-error" class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-wait">
+              </div>
+              <p id="photos-error" class="mt-1 text-error" hidden></p>
+            </div>
+            <div>
+              <label for="crop-ratio" data-copy="cropBatch" class="block font-bold"></label>
+              <select id="crop-ratio" class="mt-2 min-h-12 w-full rounded-md border border-muted bg-white px-3">
+                <option value="original" data-copy="originalRatio"></option>
+                <option value="portrait" data-copy="portraitRatio"></option>
+                <option value="landscape" data-copy="landscapeRatio"></option>
+              </select>
+              <p id="crop-instruction" data-copy="chooseFrame" hidden class="mt-1 text-sm text-muted"></p>
+              <div id="crop-list" class="mt-2 grid grid-cols-3 gap-2" hidden></div>
+            </div>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule pb-4 text-sm">
+              <span data-copy="contact" class="text-muted"></span>
+              <span id="phones" class="flex flex-wrap gap-x-3 font-semibold tabular-nums"></span>
+            </div>
+            <button id="start" data-copy="start" class="min-h-12 w-full rounded-md bg-navy px-5 py-2 font-bold text-white hover:bg-navy/90 focus-visible:outline-2 focus-visible:outline-navy focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-70" type="submit"></button>
+          </fieldset>
+          <p id="status" role="status" class="mt-3 font-semibold"></p>
+        </form>
+
+        <section aria-labelledby="results-title" class="min-w-0">
+          <h2 id="results-title" data-copy="results" class="text-xl font-bold"></h2>
+          <div id="empty" class="mt-3 flex min-h-40 flex-col items-center justify-center gap-4 rounded-lg bg-surface p-5 text-center text-muted md:min-h-72">
+            <svg aria-hidden="true" class="size-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="16" height="15" rx="2"/><path d="M2 8v11a2 2 0 0 0 2 2h12M5 15l5-5 4 4 2-2 5 5"/><circle cx="16" cy="8" r="1.5"/></svg>
+            <p data-copy="emptyResults"></p>
+          </div>
+          <div id="downloads" class="mt-3" hidden>
+            <div class="grid gap-2 md:flex md:flex-wrap">
+              <button id="save-photos" type="button" data-copy="savePhotos" class="min-h-12 rounded-md bg-navy px-4 py-2 font-semibold text-white hover:bg-navy/90 focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-11"></button>
+              <button id="share" type="button" hidden data-copy="share" class="min-h-12 rounded-md border border-navy px-4 py-2 font-semibold md:min-h-11"></button>
+              <button id="save-zip" type="button" data-copy="saveZip" class="min-h-12 rounded-md border border-navy px-4 py-2 font-semibold hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60 md:min-h-11"></button>
+            </div>
+            <p id="download-status" role="status" class="mt-2 text-sm leading-loose text-muted"></p>
+          </div>
+          <ol id="results" class="mt-3 grid gap-5"></ol>
+        </section>
+      </div>
+    </main>
+    <dialog id="crop-editor" aria-labelledby="crop-title" class="m-auto max-h-[95dvh] w-[min(94vw,28rem)] overflow-y-auto rounded-lg p-4 text-navy backdrop:bg-navy/60">
+      <h2 id="crop-title" data-copy="editCrop" class="text-xl font-bold"></h2>
+      <p id="crop-hint" class="my-2 text-sm text-muted"></p>
+      <div class="relative mx-auto w-[min(100%,40dvh)]">
+        <canvas id="crop-frame" width="480" height="600" tabindex="0" aria-labelledby="crop-title" aria-describedby="crop-hint" class="block w-full touch-none rounded-md bg-surface"></canvas>
+        <svg aria-hidden="true" viewBox="0 0 3 3" preserveAspectRatio="none" class="pointer-events-none absolute inset-0 size-full">
+          <path d="M1 0v3 M2 0v3 M0 1h3 M0 2h3" vector-effect="non-scaling-stroke" class="stroke-navy/60" stroke-width="3"/>
+          <path d="M1 0v3 M2 0v3 M0 1h3 M0 2h3" vector-effect="non-scaling-stroke" class="stroke-white/90"/>
+        </svg>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <label for="straighten" data-copy="straighten" class="font-semibold"></label>
+        <output id="angle-value" for="straighten" dir="ltr"></output>
+        <button type="button" id="reset-tilt" data-copy="resetTilt" disabled class="ms-auto min-h-11 rounded-md px-3 text-sm font-semibold enabled:hover:bg-surface disabled:opacity-50"></button>
+      </div>
+      <input id="straighten" type="range" min="-15" max="15" step="0.1" value="0" dir="ltr" class="block min-h-11 w-full accent-navy">
+      <div class="mt-4 flex gap-2">
+        <button id="crop-save" type="button" data-copy="saveCrop" class="min-h-11 rounded-md bg-navy px-4 font-bold text-white"></button>
+        <button id="crop-cancel" type="button" data-copy="cancel" class="min-h-11 rounded-md px-4 font-semibold hover:bg-surface"></button>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,242 @@
+import { setupCropEditor } from './crop-editor.js'
+import { brandPhoto } from './brand.js'
+import { config } from './config.js'
+import { strings } from './strings.js'
+
+const form = document.querySelector('#batch')
+const controls = form.querySelector('fieldset')
+const project = document.querySelector('#project')
+const photos = document.querySelector('#photos')
+const cropSettings = setupCropEditor(photos)
+const shareButton = document.querySelector('#share')
+let shareFiles = []
+const start = document.querySelector('#start')
+const list = document.querySelector('#results')
+const status = document.querySelector('#status')
+const empty = document.querySelector('#empty')
+const downloads = document.querySelector('#downloads')
+const downloadStatus = document.querySelector('#download-status')
+const zipButton = document.querySelector('#save-zip')
+const nameKey = 'almaher.projectName'
+const results = []
+
+const installButton = document.querySelector('#install')
+const standalone = window.matchMedia('(display-mode: standalone)')
+let installPrompt
+
+function clearInstallPrompt() {
+  installPrompt = null
+  installButton.hidden = true
+}
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault()
+  if (standalone.matches || navigator.standalone) return
+  installPrompt = event
+  installButton.hidden = false
+})
+window.addEventListener('appinstalled', clearInstallPrompt)
+standalone.addEventListener('change', () => {
+  if (standalone.matches) clearInstallPrompt()
+})
+installButton.addEventListener('click', async () => {
+  const prompt = installPrompt
+  if (!prompt) return
+  clearInstallPrompt()
+  try {
+    await prompt.prompt()
+  } catch {
+    // The browser can withdraw the prompt before the tap.
+  }
+})
+
+document.title = strings.appName
+for (const element of document.querySelectorAll('[data-copy]')) {
+  element.textContent = strings[element.dataset.copy]
+}
+const logo = document.querySelector('#logo')
+logo.alt = strings.company
+for (const number of config.phoneNumbers) {
+  const phone = document.createElement('bdi')
+  phone.dir = 'ltr'
+  phone.textContent = number
+  document.querySelector('#phones').append(phone)
+}
+project.placeholder = strings.projectHint
+try {
+  project.value = localStorage.getItem(nameKey) ?? ''
+} catch {
+  // Storage can be disabled in private browsing.
+}
+
+function setError(input, message) {
+  const hint = document.getElementById(`${input.id}-error`)
+  hint.textContent = message
+  hint.hidden = !message
+  input.setAttribute('aria-invalid', String(Boolean(message)))
+}
+
+project.addEventListener('input', () => {
+  setError(project, '')
+  try {
+    localStorage.setItem(nameKey, project.value.trim())
+  } catch {
+    // Remembering the name is optional.
+  }
+})
+photos.addEventListener('change', () => {
+  setError(photos, '')
+  const count = photos.files.length
+  document.querySelector('#choose').textContent = count ? strings.replace : strings.choose
+  document.querySelector('#selection').textContent = count ? strings.selected(count) : strings.emptySelection
+})
+
+function jpegFilename(source, position) {
+  const basename = source.split(/[\\/]/).pop()
+  const stem = basename.replace(/\.[^.]*$/, '').normalize('NFC')
+    .replace(/[<>:"|?*\p{Cc}\p{Bidi_Control}]/gu, '_')
+    .replace(/^[.\s]+|[.\s]+$/gu, '')
+  const shortName = Array.from(stem).slice(0, 56).join('') || strings.photo
+  return `${String(position).padStart(3, '0')}-${shortName}.jpg`
+}
+
+function clearResults() {
+  shareFiles = []
+  shareButton.hidden = true
+  downloads.hidden = true
+  downloadStatus.textContent = ''
+  list.replaceChildren()
+  for (const result of results) {
+    if (result.url) URL.revokeObjectURL(result.url)
+  }
+  results.length = 0
+}
+
+function showResult(result) {
+  const row = document.createElement('li')
+  const filename = document.createElement('bdi')
+  filename.className = 'break-all font-semibold'
+  filename.textContent = result.name
+
+  if (result.url) {
+    const image = document.createElement('img')
+    image.src = result.url
+    image.alt = strings.preview(result.name)
+    image.className = 'mb-2 max-h-96 w-full rounded-md bg-surface object-contain'
+    image.loading = 'lazy'
+    const link = document.createElement('a')
+    link.href = result.url
+    link.download = result.filename
+    link.textContent = strings.downloadPhoto
+    link.setAttribute('aria-label', strings.downloadNamedPhoto(result.filename))
+    link.className = 'inline-flex min-h-11 shrink-0 items-center rounded px-2 font-semibold underline underline-offset-4 hover:bg-surface focus-visible:outline-2'
+    const caption = document.createElement('div')
+    caption.className = 'flex flex-wrap items-center justify-between gap-x-3'
+    caption.append(filename, link)
+    row.append(image, caption)
+  } else {
+    row.className = 'rounded-md border border-error/40 px-4 py-3'
+    const error = document.createElement('p')
+    error.className = 'text-error'
+    error.textContent = result.error
+    row.append(filename, error)
+  }
+  list.append(row)
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault()
+  if (controls.disabled) return
+  const projectName = project.value.trim()
+  const files = Array.from(photos.files)
+  setError(project, projectName ? '' : strings.needName)
+  setError(photos, files.length ? '' : strings.needPhotos)
+  if (!projectName || !files.length) {
+    const invalid = projectName ? photos : project
+    invalid.focus()
+    return
+  }
+
+  controls.disabled = true
+  try {
+    project.value = projectName
+    clearResults()
+    empty.hidden = true
+    start.textContent = strings.working
+    status.textContent = strings.progress(0, files.length)
+    let ready = 0
+    for (const file of files) {
+      let result
+      try {
+        const { position, ratio, degrees } = cropSettings(file)
+        const blob = await brandPhoto(file, projectName, config, position, ratio, degrees)
+        const filename = jpegFilename(file.name, results.length + 1)
+        result = { name: file.name, filename, projectName, blob, url: URL.createObjectURL(blob) }
+        ready++
+      } catch (error) {
+        const knownErrors = [strings.logoError, strings.fontError, strings.photoError]
+        const message = knownErrors.includes(error?.message) ? error.message : strings.exportError
+        result = { name: file.name, projectName, error: message }
+      }
+      results.push(result)
+      showResult(result)
+      status.textContent = strings.progress(results.length, files.length)
+    }
+    if (ready && navigator.share && navigator.canShare) {
+      shareFiles = results.filter(result => result.blob).map(result =>
+        new File([result.blob], result.filename, { type: 'image/jpeg' }))
+      shareButton.hidden = !navigator.canShare({ files: shareFiles })
+    }
+    downloads.hidden = ready === 0
+    status.textContent = strings.finished(ready, files.length - ready)
+  } finally {
+    start.textContent = strings.start
+    controls.disabled = false
+  }
+})
+
+document.querySelector('#save-photos').addEventListener('click', () => {
+  if (downloads.hidden) return
+  for (const link of list.querySelectorAll('a[download]')) link.click()
+  downloadStatus.textContent = strings.separateHint
+})
+
+zipButton.addEventListener('click', async () => {
+  if (downloads.hidden || zipButton.disabled) return
+  zipButton.disabled = true
+  controls.disabled = true
+  downloadStatus.textContent = strings.packing
+  try {
+    const { default: JSZip } = await import('jszip')
+    const zip = new JSZip()
+    for (const result of results) {
+      if (result.blob) zip.file(result.filename, result.blob)
+    }
+    const archive = await zip.generateAsync({ type: 'blob', compression: 'STORE' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(archive)
+    link.download = strings.zipFilename
+    try {
+      document.body.append(link)
+      link.click()
+    } finally {
+      link.remove()
+      // Allow the browser time to consume the download before releasing the archive.
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    }
+    downloadStatus.textContent = ''
+  } catch {
+    downloadStatus.textContent = strings.zipError
+  } finally {
+    controls.disabled = false
+    zipButton.disabled = false
+  }
+})
+
+shareButton.addEventListener('click', async () => {
+  try {
+    await navigator.share({ files: shareFiles })
+  } catch (error) {
+    if (error.name !== 'AbortError') downloadStatus.textContent = strings.shareError
+  }
+})
