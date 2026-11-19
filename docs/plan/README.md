@@ -25,7 +25,7 @@ Allowed statuses are `todo`, `in progress`, `done`, and `blocked`. Keep the phas
 | 3 | [Arabic batch interface](phase-03-batch-interface.md) | blocked | All six interface tasks passed browser checks. The live Vite preview URL remains to be checked. |
 | 4 | [Downloads and sharing](phase-04-downloads-and-sharing.md) | blocked | Individual, separate-batch and ZIP downloads verified. Native sharing is paused. Live preview check remains. |
 | 5 | [Installation and offline use](phase-05-pwa-and-offline.md) | in progress | 5 tasks. Test the production build with the network disabled. |
-| 6 | [Release QA and Cloudflare Pages](phase-06-qa-and-deployment.md) | todo | 6 tasks. Record manual results and deployment instructions. |
+| 6 | [Release QA and Cloudflare Pages](phase-06-qa-and-deployment.md) | blocked | Local build, exports, accessibility, and offline QA passed. Pages project and physical-phone release checks pending. |
 
 ### Decisions and prerequisites
 
