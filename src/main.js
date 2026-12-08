@@ -1,4 +1,5 @@
 import { setupCropEditor } from './crop-editor.js'
+import { setupFontControls } from './font-controls.js'
 import { brandPhoto } from './brand.js'
 import { config } from './config.js'
 import { strings } from './strings.js'
@@ -19,6 +20,8 @@ const downloadStatus = document.querySelector('#download-status')
 const zipButton = document.querySelector('#save-zip')
 const nameKey = 'almaher.projectName'
 const results = []
+let batchGeneration = 0
+let globalSyncGeneration = 0
 
 const installButton = document.querySelector('#install')
 const standalone = window.matchMedia('(display-mode: standalone)')
@@ -69,6 +72,80 @@ try {
   // Storage can be disabled in private browsing.
 }
 
+function refreshShareButton() {
+  shareFiles = []
+  shareButton.hidden = true
+  if (!navigator.share || !navigator.canShare) return
+  const readyFiles = results.filter(result => result.blob).map(result =>
+    new File([result.blob], result.filename, { type: 'image/jpeg' }))
+  if (!readyFiles.length) return
+  shareFiles = readyFiles
+  shareButton.hidden = !navigator.canShare({ files: shareFiles })
+}
+
+async function rerenderResult(result) {
+  if (!result?.file) return
+  const version = (result.renderVersion ?? 0) + 1
+  result.renderVersion = version
+  const batchAtStart = batchGeneration
+  result.setBusy?.(true, strings.updatingPhoto)
+  try {
+    const { position, ratio, degrees } = cropSettings(result.file)
+    const { fontSize } = fontControls.getFontSize(result.file)
+    const blob = await brandPhoto(result.file, result.projectName, config, position, ratio, degrees, fontSize)
+    if (batchAtStart !== batchGeneration || result.renderVersion !== version) return
+    const nextUrl = URL.createObjectURL(blob)
+    const prevUrl = result.url
+    result.blob = blob
+    result.url = nextUrl
+    result.updateMedia?.(nextUrl)
+    if (prevUrl) URL.revokeObjectURL(prevUrl)
+    result.setBusy?.(false, '')
+    refreshShareButton()
+  } catch (error) {
+    if (batchAtStart !== batchGeneration || result.renderVersion !== version) return
+    const knownErrors = [strings.logoError, strings.fontError, strings.photoError]
+    const message = knownErrors.includes(error?.message) ? error.message : strings.exportError
+    result.setBusy?.(false, message, true)
+  }
+}
+
+async function syncResultsForFiles(targetResults) {
+  if (!targetResults.length) return
+  const syncId = ++globalSyncGeneration
+  const batchAtStart = batchGeneration
+  for (const result of targetResults) {
+    if (syncId !== globalSyncGeneration || batchAtStart !== batchGeneration) return
+    result.syncCard?.()
+    await rerenderResult(result)
+  }
+}
+
+const fontControls = setupFontControls(photos, project, {
+  onFileChange(file) {
+    const match = results.find(result => result.file === file && result.blob)
+    if (!match) return
+    match.syncCard?.()
+    rerenderResult(match)
+  },
+  onGlobalChange() {
+    if (!results.length) return
+    const targets = results.filter(result => {
+      if (!result.blob || !result.file) return false
+      return !fontControls.getFontSize(result.file).hasOverride
+    })
+    for (const result of results) result.syncCard?.()
+    syncResultsForFiles(targets)
+  },
+  onClearAll(affectedFiles) {
+    if (!results.length) return
+    const affectedSet = new Set(affectedFiles)
+    const targets = results.filter(result => result.blob && affectedSet.has(result.file))
+    for (const result of results) result.syncCard?.()
+    syncResultsForFiles(targets)
+  },
+})
+
 function setError(input, message) {
   const hint = document.getElementById(`${input.id}-error`)
   hint.textContent = message
@@ -101,6 +178,8 @@ function jpegFilename(source, position) {
 }
 
 function clearResults() {
+  batchGeneration++
+  globalSyncGeneration++
   shareFiles = []
   shareButton.hidden = true
   downloads.hidden = true
@@ -110,6 +189,52 @@ function clearResults() {
     if (result.url) URL.revokeObjectURL(result.url)
   }
   results.length = 0
+}
+
+function buildCardFontEditor(result) {
+  const details = document.createElement('details')
+  details.className = 'mt-2 rounded-md border border-rule bg-surface/60 px-3 py-1'
+
+  const summary = document.createElement('summary')
+  summary.className = 'flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold'
+  const summaryLabel = document.createElement('span')
+  summaryLabel.textContent = strings.customizePhotoFont
+  const summaryBadge = document.createElement('span')
+  summaryBadge.className = 'text-xs text-muted'
+  summary.append(summaryLabel, summaryBadge)
+
+  const body = document.createElement('div')
+  body.className = 'space-y-2 pb-2 pt-1'
+
+  const cardStatus = document.createElement('p')
+  cardStatus.setAttribute('role', 'status')
+  cardStatus.className = 'text-xs font-semibold text-muted'
+  cardStatus.hidden = true
+
+  const fields = fontControls.createCardFields(result.file, result.name, () => {
+    syncCard()
+    rerenderResult(result)
+  })
+
+  function syncCard() {
+    const settings = fields.sync()
+    summaryBadge.textContent = settings.hasOverride
+      ? strings.fontSizeValue(settings.fontSize)
+      : `${strings.fontSizeValue(settings.fontSize)} (${strings.useGlobalSize})`
+  }
+
+  result.syncCard = syncCard
+  result.setBusy = (busy, message, isError = false) => {
+    fields.setDisabled(busy)
+    cardStatus.hidden = !message
+    cardStatus.textContent = message
+    cardStatus.className = isError ? 'text-xs font-semibold text-error' : 'text-xs font-semibold text-muted'
+  }
+
+  syncCard()
+  body.append(fields.element, cardStatus)
+  details.append(summary, body)
+  return details
 }
 
 function showResult(result) {
@@ -130,10 +255,14 @@ function showResult(result) {
     link.textContent = strings.downloadPhoto
     link.setAttribute('aria-label', strings.downloadNamedPhoto(result.filename))
     link.className = 'inline-flex min-h-11 shrink-0 items-center rounded px-2 font-semibold underline underline-offset-4 hover:bg-surface focus-visible:outline-2'
+    result.updateMedia = url => {
+      image.src = url
+      link.href = url
+    }
     const caption = document.createElement('div')
     caption.className = 'flex flex-wrap items-center justify-between gap-x-3'
     caption.append(filename, link)
-    row.append(image, caption)
+    row.append(image, caption, buildCardFontEditor(result))
   } else {
     row.className = 'rounded-md border border-error/40 px-4 py-3'
     const error = document.createElement('p')
@@ -169,24 +298,21 @@ form.addEventListener('submit', async event => {
       let result
       try {
         const { position, ratio, degrees } = cropSettings(file)
-        const blob = await brandPhoto(file, projectName, config, position, ratio, degrees)
+        const { fontSize } = fontControls.getFontSize(file)
+        const blob = await brandPhoto(file, projectName, config, position, ratio, degrees, fontSize)
         const filename = jpegFilename(file.name, results.length + 1)
-        result = { name: file.name, filename, projectName, blob, url: URL.createObjectURL(blob) }
+        result = { file, name: file.name, filename, projectName, blob, url: URL.createObjectURL(blob) }
         ready++
       } catch (error) {
         const knownErrors = [strings.logoError, strings.fontError, strings.photoError]
         const message = knownErrors.includes(error?.message) ? error.message : strings.exportError
-        result = { name: file.name, projectName, error: message }
+        result = { file, name: file.name, projectName, error: message }
       }
       results.push(result)
       showResult(result)
       status.textContent = strings.progress(results.length, files.length)
     }
-    if (ready && navigator.share && navigator.canShare) {
-      shareFiles = results.filter(result => result.blob).map(result =>
-        new File([result.blob], result.filename, { type: 'image/jpeg' }))
-      shareButton.hidden = !navigator.canShare({ files: shareFiles })
-    }
+    refreshShareButton()
     downloads.hidden = ready === 0
     status.textContent = strings.finished(ready, files.length - ready)
   } finally {

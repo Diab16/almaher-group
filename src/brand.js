@@ -2,7 +2,8 @@ import { cropRatios, cropRect, drawCrop } from './crop.js'
 import { strings } from './strings.js'
 
 const logoCache = new Map()
-const font = size => `700 ${size}px Cairo`
+const titleFont = size => `400 ${size}px Cairo`
+const phoneFont = size => `700 ${size}px Cairo`
 
 function loadLogo(url) {
   if (!logoCache.has(url)) {
@@ -16,11 +17,11 @@ function loadLogo(url) {
   return logoCache.get(url)
 }
 
-async function loadFont() {
+async function loadFont(titleSize, phoneSize) {
   try {
     const samples = [
-      ['400 32px Cairo', 'مشروع'],
-      [font(29), '+0123456789'],
+      [titleFont(titleSize), 'مشروع'],
+      [phoneFont(phoneSize), '+0123456789'],
     ]
     for (const [face, sample] of samples) {
       const faces = await document.fonts.load(face, sample)
@@ -71,15 +72,25 @@ function splitLine(ctx, text, width, suffix = '') {
   return [text.slice(0, cut).trimEnd() + suffix, text.slice(cut).trimStart()]
 }
 
-function layoutTitle(ctx, title, width) {
+function layoutTitle(ctx, title, width, baseSize) {
   ctx.direction = 'rtl'
-  for (let size = 32; size >= 24; size -= 2) {
-    ctx.font = `400 ${size}px Cairo`
-    if (ctx.measureText(title).width <= width) return [title]
+  const minSingleSize = baseSize <= 32 ? Math.max(16, baseSize - 8) : baseSize
+  for (let size = baseSize; size >= minSingleSize; size -= 2) {
+    ctx.font = titleFont(size)
+    if (ctx.measureText(title).width <= width) return { lines: [title], size }
   }
+  const minWrapSize = Math.max(16, Math.round(baseSize * 0.78))
+  for (let size = baseSize <= 32 ? minSingleSize : baseSize; size >= minWrapSize; size -= 2) {
+    ctx.font = titleFont(size)
+    const [first, rest] = splitLine(ctx, title, width)
+    if (!rest) return { lines: [first], size }
+    if (ctx.measureText(rest).width <= width) return { lines: [first, rest], size }
+  }
+  const fallbackSize = baseSize <= 32 ? minSingleSize : minWrapSize
+  ctx.font = titleFont(fallbackSize)
   const [first, rest] = splitLine(ctx, title, width)
   const last = ctx.measureText(rest).width <= width ? rest : splitLine(ctx, rest, width, '…')[0]
-  return [first, last]
+  return { lines: [first, last], size: fallbackSize }
 }
 
 // Speech bubble and handset, sized in the same short-edge units as the footer.
@@ -98,19 +109,19 @@ function drawContactIcon(ctx, x, y) {
   ctx.restore()
 }
 
-function drawFooter(ctx, width, height, projectName, phoneNumber, navy) {
+function drawFooter(ctx, width, height, projectName, phoneNumber, navy, fontSize, phoneSize) {
   const padding = width * 0.037
   const iconX = width - padding - 26
   const numberRight = iconX - 38
-  const lineHeight = 38
-  const footerHeight = 116
-  const center = height - footerHeight / 2
-  ctx.font = font(29)
+  ctx.font = phoneFont(phoneSize)
   ctx.direction = 'ltr'
   const numberWidth = phoneNumber ? Math.min(width * 0.37, ctx.measureText(phoneNumber).width) : 0
   const contactWidth = phoneNumber ? width - padding - numberRight + numberWidth + 20 : 0
   const titleWidth = width - 2 * padding - contactWidth
-  const lines = layoutTitle(ctx, projectName.trim(), titleWidth)
+  const { lines, size: usedTitleSize } = layoutTitle(ctx, projectName.trim(), titleWidth, fontSize)
+  const lineHeight = Math.max(32, Math.round(usedTitleSize * 1.2))
+  const footerHeight = Math.max(116, Math.round(lines.length * lineHeight + Math.max(38, usedTitleSize * 0.9)), Math.round(phoneSize + 64))
+  const center = height - footerHeight / 2
 
   ctx.fillStyle = navy + 'd1'
   ctx.fillRect(0, height - footerHeight, width, footerHeight)
@@ -121,11 +132,13 @@ function drawFooter(ctx, width, height, projectName, phoneNumber, navy) {
   }
 
   ctx.textAlign = 'left'
+  ctx.font = titleFont(usedTitleSize)
+  ctx.direction = 'rtl'
   lines.forEach((line, i) => drawLine(line, padding, center + (i - (lines.length - 1) / 2) * lineHeight, titleWidth))
   if (!phoneNumber) return
 
   ctx.textAlign = 'right'
-  ctx.font = font(29)
+  ctx.font = phoneFont(phoneSize)
   ctx.direction = 'ltr'
   drawLine(phoneNumber, numberRight, center, numberWidth)
   drawContactIcon(ctx, iconX, center)
@@ -140,8 +153,14 @@ function encodeJpeg(canvas) {
   })
 }
 
-export async function brandPhoto(file, projectName, config, cropPosition, ratio = cropRatios.portrait, degrees = 0) {
-  const [logo] = await Promise.all([loadLogo(config.logoPath), loadFont()])
+export async function brandPhoto(file, projectName, config, cropPosition, ratio = cropRatios.portrait, degrees = 0, requestedSize = config.defaultFontSize) {
+  const rawSize = Number(requestedSize)
+  const fontSize = Number.isFinite(rawSize)
+    ? Math.min(config.maxFontSize, Math.max(config.minFontSize, Math.round(rawSize)))
+    : config.defaultFontSize
+  const phoneSize = Math.max(14, Math.round(fontSize * 29 / 32))
+
+  const [logo] = await Promise.all([loadLogo(config.logoPath), loadFont(fontSize, phoneSize)])
   let photo
   try {
     photo = await createImageBitmap(file)
@@ -175,7 +194,7 @@ export async function brandPhoto(file, projectName, config, cropPosition, ratio 
     ctx.scale(scale, scale)
     const navy = getComputedStyle(document.documentElement).getPropertyValue('--color-navy').trim()
     drawLogo(ctx, width, logo, config.logoCorner, navy)
-    drawFooter(ctx, width, height, projectName, config.phoneNumbers[0], navy)
+    drawFooter(ctx, width, height, projectName, config.phoneNumbers[0], navy, fontSize, phoneSize)
     return await encodeJpeg(canvas)
   } catch (cause) {
     throw new Error(strings.exportError, { cause })

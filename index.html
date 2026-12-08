@@ -51,6 +51,32 @@
               <p id="crop-instruction" data-copy="chooseFrame" hidden class="mt-1 text-sm text-muted"></p>
               <div id="crop-list" class="mt-2 grid grid-cols-3 gap-2" hidden></div>
             </div>
+            <div class="space-y-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="font-size" data-copy="fontSize" class="font-bold"></label>
+                  <output id="font-size-value" for="font-size" class="font-semibold tabular-nums"></output>
+                  <button type="button" id="reset-font-size" data-copy="resetFontSize" hidden class="ms-auto min-h-11 rounded-md px-3 text-sm font-semibold hover:bg-surface"></button>
+                </div>
+                <input id="font-size" type="range" dir="ltr" class="mt-1 block min-h-11 w-full accent-navy">
+              </div>
+              <div>
+                <p data-copy="fontPreviewLabel" class="text-sm text-muted"></p>
+                <div id="font-preview" class="mt-1.5 flex items-center justify-between gap-3 rounded-md bg-navy/85 px-4 py-3 text-white">
+                  <bdi id="font-preview-phone" dir="ltr" class="shrink-0 font-bold tabular-nums"></bdi>
+                  <span id="font-preview-title" class="min-w-0 truncate text-end"></span>
+                </div>
+              </div>
+              <details id="per-photo-fonts" hidden class="rounded-md border border-rule bg-surface/60 p-3">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-bold">
+                  <span data-copy="perPhotoFont"></span>
+                  <span id="custom-font-count" class="text-sm font-semibold text-muted" hidden></span>
+                </summary>
+                <p data-copy="perPhotoFontHint" class="mt-1 text-sm text-muted"></p>
+                <button id="apply-font-all" type="button" data-copy="applyFontToAll" hidden class="mt-2 min-h-11 w-full rounded-md border border-navy bg-white px-3 py-2 text-sm font-semibold hover:bg-surface"></button>
+                <ul id="per-photo-font-list" class="mt-3 space-y-3"></ul>
+              </details>
+            </div>
             <div class="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule pb-4 text-sm">
               <span data-copy="contact" class="text-muted"></span>
               <span id="phones" class="flex flex-wrap gap-x-3 font-semibold tabular-nums"></span>
